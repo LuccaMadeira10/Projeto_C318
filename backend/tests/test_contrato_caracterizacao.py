@@ -133,10 +133,17 @@ def test_predict_validacao_422(cliente, alteracao):
     assert resp.status_code == 422
 
 
-@pytest.mark.parametrize("campo", ["LIMIT_BAL", "AGE", "BILL_AMT1", "PAY_AMT1"])
+@pytest.mark.parametrize("campo", ["LIMIT_BAL", "BILL_AMT1", "PAY_AMT1"])
 def test_predict_campo_obrigatorio_ausente_422(cliente, campo):
     payload = {k: v for k, v in CENARIO_A.items() if k != campo}
     assert cliente.post("/predict", json=payload).status_code == 422
+
+
+def test_predict_sem_atributos_sensiveis_da_o_mesmo_resultado(cliente):
+    """SEX, AGE e MARRIAGE são opcionais: o modelo atual não os usa, então omiti-los não muda nada."""
+    for cenario in (CENARIO_A, CENARIO_B):
+        sem_sensiveis = {k: v for k, v in cenario.items() if k not in ("SEX", "AGE", "MARRIAGE")}
+        assert _prever(cliente, sem_sensiveis) == _prever(cliente, cenario)
 
 
 def test_categorias_nao_documentadas(cliente):

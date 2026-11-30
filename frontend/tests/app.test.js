@@ -1,4 +1,4 @@
-// Testes da lógica do front (frontend/app.js), sem dependências: node --test frontend/tests
+// Testes da lógica do front (frontend/app.js), sem dependências: node --test frontend/tests/app.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");

@@ -81,7 +81,7 @@
             </span>
           </div>
           <p id="apiSubtext" class="text-xs text-slate-400 mt-0.5">
-            Conecta automaticamente ao <code class="text-blue-400">main.py</code> local ou usa inferência local calibrada se a API estiver desligada.
+            Conecta à API FastAPI (<code class="text-blue-400">main.py</code>) rodando localmente. Sem a API, nenhum resultado é exibido.
           </p>
         </div>
       </div>
@@ -267,8 +267,8 @@
             <!-- Medidor de Probabilidade -->
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
               <div class="flex justify-between items-baseline">
-                <span class="text-xs font-semibold text-slate-400 uppercase">Probabilidade de Atraso no Próximo Mês</span>
-                <span id="probValue" class="text-xl font-extrabold text-white">--</span>
+                <span class="text-xs font-semibold text-slate-400 uppercase">Escore de Risco (não é probabilidade calibrada)</span>
+                <span id="probValue" class="text-xl font-extrabold text-white">—</span>
               </div>
               <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden p-0.5">
                 <div id="probBar" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
@@ -276,7 +276,7 @@
               <div class="flex justify-between text-[11px] text-slate-500 font-medium">
                 <span>0% (Baixo)</span>
                 <span>35% (Moderado)</span>
-                <span>60%+ (Alto Risco)</span>
+                <span>Corte <span id="legendaCorte">—</span> (Alto Risco)</span>
               </div>
             </div>
 
@@ -297,15 +297,14 @@
               <span class="text-xs font-bold uppercase tracking-wider text-blue-400 block">
                 Ação Recomendada (Política de Crédito)
               </span>
-              <p id="recText" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Aguardando resposta da API para apresentar a recomendação.
-              </p>
+              <p id="recText" class="text-xs sm:text-sm text-slate-300 leading-relaxed">—</p>
+              <p id="avisoCampos" class="hidden text-[11px] text-amber-300 leading-relaxed"></p>
             </div>
           </div>
 
           <div class="pt-4 mt-6 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
             <span>Modelo: <strong class="text-slate-200">Random Forest</strong></span>
-            <span>Limiar: <strong class="text-slate-200">p &ge; 0.50</strong></span>
+            <span>Corte de decisão: <strong id="rodapeCorte" class="text-slate-200">—</strong></span>
           </div>
         </div>
 
@@ -336,30 +335,30 @@
               <span class="text-xs font-bold uppercase text-blue-400">Recall (Sensibilidade)</span>
               <span class="text-[11px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-300">Foco do Negócio</span>
             </div>
-            <div id="mRecall" class="text-3xl font-extrabold text-white mt-2">--</div>
+            <div id="mRecall" class="text-3xl font-extrabold text-white mt-2">—</div>
             <p class="text-xs text-slate-400 mt-1">Fórmula: <code class="text-slate-300">VP / (VP + FN)</code></p>
           </div>
 
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
             <span class="text-xs font-bold uppercase text-emerald-400">Acurácia Global (ACC)</span>
-            <div id="mAcc" class="text-3xl font-extrabold text-white mt-2">--</div>
+            <div id="mAcc" class="text-3xl font-extrabold text-white mt-2">—</div>
             <p class="text-xs text-slate-400 mt-1">Fórmula: <code class="text-slate-300">(VP+VN) / Total</code></p>
           </div>
 
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
             <span class="text-xs font-bold uppercase text-amber-400">Precisão (Precision)</span>
-            <div id="mPrec" class="text-3xl font-extrabold text-white mt-2">--</div>
+            <div id="mPrec" class="text-3xl font-extrabold text-white mt-2">—</div>
             <p class="text-xs text-slate-400 mt-1">Fórmula: <code class="text-slate-300">VP / (VP + FP)</code></p>
           </div>
 
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
             <span class="text-xs font-bold uppercase text-purple-400">F1-Score</span>
-            <div id="mF1" class="text-3xl font-extrabold text-white mt-2">--</div>
+            <div id="mF1" class="text-3xl font-extrabold text-white mt-2">—</div>
             <p class="text-xs text-slate-400 mt-1">Média harmônica (Precisão e Recall)</p>
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
             <span class="text-xs font-bold uppercase text-cyan-400">ROC-AUC</span>
-            <div id="mAuc" class="text-3xl font-extrabold text-white mt-2">--</div>
+            <div id="mAuc" class="text-3xl font-extrabold text-white mt-2">—</div>
             <p class="text-xs text-slate-400 mt-1">Área sob a curva ROC</p>
           </div>
         </div>
@@ -375,22 +374,22 @@
             <div class="grid grid-cols-2 gap-3 text-center">
               <div class="bg-emerald-950/30 border border-emerald-500/30 p-4 rounded-xl">
                 <span class="text-xs font-semibold text-emerald-300 block">Verdadeiros Negativos (VN)</span>
-                <span id="mcVN" class="text-2xl font-extrabold text-white mt-1 block">--</span>
+                <span id="mcVN" class="text-2xl font-extrabold text-white mt-1 block">—</span>
                 <span class="text-[11px] text-slate-400">Pagou em dia e modelo acertou</span>
               </div>
               <div class="bg-amber-950/30 border border-amber-500/30 p-4 rounded-xl">
                 <span class="text-xs font-semibold text-amber-300 block">Falsos Positivos (FP)</span>
-                <span id="mcFP" class="text-2xl font-extrabold text-white mt-1 block">--</span>
+                <span id="mcFP" class="text-2xl font-extrabold text-white mt-1 block">—</span>
                 <span class="text-[11px] text-slate-400">Alarme falso de atraso</span>
               </div>
               <div class="bg-red-950/30 border border-red-500/30 p-4 rounded-xl">
                 <span class="text-xs font-semibold text-red-300 block">Falsos Negativos (FN)</span>
-                <span id="mcFN" class="text-2xl font-extrabold text-white mt-1 block">--</span>
+                <span id="mcFN" class="text-2xl font-extrabold text-white mt-1 block">—</span>
                 <span class="text-[11px] text-slate-400">Atrasou sem o modelo prever</span>
               </div>
               <div class="bg-blue-950/30 border border-blue-500/30 p-4 rounded-xl">
                 <span class="text-xs font-semibold text-blue-300 block">Verdadeiros Positivos (VP)</span>
-                <span id="mcVP" class="text-2xl font-extrabold text-white mt-1 block">--</span>
+                <span id="mcVP" class="text-2xl font-extrabold text-white mt-1 block">—</span>
                 <span class="text-[11px] text-slate-400">Inadimplência detectada a tempo</span>
               </div>
             </div>
@@ -401,26 +400,24 @@
             <div class="space-y-3">
               <h3 class="text-sm font-bold text-white">Comparativo de Modelos Testados no Projeto</h3>
               <p class="text-xs text-slate-400">
-                Resultados calculados pela API na mesma divisão estratificada de treino e teste:
+                Validação cruzada (média ± desvio entre os folds) com GridSearchCV, só nos dados de treino. O teste não é usado para escolher o modelo:
               </p>
 
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead><tr class="border-b border-slate-800 text-slate-400">
-                    <th class="py-2 pr-2">Modelo</th><th class="py-2 px-2">Acurácia</th>
-                    <th class="py-2 px-2">Precisão</th><th class="py-2 px-2">Recall</th>
-                    <th class="py-2 px-2">F1</th><th class="py-2 pl-2">AUC</th>
+                    <th class="py-2 pr-2">Modelo</th><th class="py-2 px-2">ROC-AUC</th>
+                    <th class="py-2 px-2">PR-AUC</th><th class="py-2 px-2">Recall</th>
+                    <th class="py-2 px-2">Precisão</th><th class="py-2 pl-2">F1</th>
                   </tr></thead>
                   <tbody id="modelComparisonBody" class="divide-y divide-slate-800/70 text-slate-200">
-                    <tr><td colspan="6" class="py-4 text-center text-slate-400">Aguardando dados reais de /model-comparison...</td></tr>
+                    <tr><td colspan="6" class="py-4 text-center text-slate-400">—</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
 
-            <div id="comparisonNote" class="bg-slate-900 border border-slate-800 rounded-lg p-3.5 text-xs text-slate-300 leading-relaxed">
-              A comparação será preenchida com os resultados reais retornados pela rota <code>/model-comparison</code>.
-            </div>
+            <div id="comparisonNote" class="bg-slate-900 border border-slate-800 rounded-lg p-3.5 text-xs text-slate-300 leading-relaxed">—</div>
           </div>
         </div>
       </div>
@@ -496,7 +493,8 @@
     Projeto Computacional C318 — Fundamentos de Machine Learning • Inatel • Desenvolvido com FastAPI, Scikit-Learn e Tailwind CSS
   </footer>
 
-  <!-- Script da Aplicação -->
+  <!-- Script da Aplicação (app.js: formatação e textos testados em frontend/tests) -->
+  <script src="app.js"></script>
   <script>
     let apiOnline = false;
 
@@ -564,7 +562,7 @@
       const cenarios = {
         baixo: { LIMIT_BAL: 150000, EDUCATION: 1, PAY_0: -1, BILL_AMT1: 12000, PAY_AMT1: 12000 },
         moderado: { LIMIT_BAL: 50000, EDUCATION: 2, PAY_0: 1, BILL_AMT1: 38000, PAY_AMT1: 2000 },
-        alto: { LIMIT_BAL: 30000, EDUCATION: 3, PAY_0: 2, BILL_AMT1: 29400, PAY_AMT1: 0 }
+        alto: { LIMIT_BAL: 30000, EDUCATION: 2, PAY_0: 2, BILL_AMT1: 29500, PAY_AMT1: 0 }
       };
       Object.entries(cenarios[tipo]).forEach(([campo, valor]) => {
         document.getElementById(campo).value = valor;
@@ -579,7 +577,7 @@
       try {
         const res = await fetch(`${url}/`);
         const data = await res.json();
-        if (res.ok && data.modelo_disponivel) {
+        if (res.ok && data.modelo_carregado) {
           apiOnline = true;
           dot.className = "w-3 h-3 rounded-full bg-emerald-400 shrink-0";
           badge.className = "text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-500/40";
@@ -624,7 +622,7 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.detail || 'Falha na predição.');
+        if (!response.ok) throw new Error(lerErro(response.status, result));
         atualizarPainelResultado(result, payload, 'FastAPI /predict');
       } catch (error) {
         showToast(`Predição não realizada: ${error.message}`, 'error');
@@ -665,11 +663,17 @@
       title.textContent = data.nivel_risco;
       classLabel.textContent = data.inadimplente_predito === 1
         ? "Classe Predita: 1 (Provável Atraso no Próximo Mês)"
-        : "Aguardando uma predição real da API";
+        : "Classe Predita: 0 (Pagamento em Dia Previsto)";
 
       probValue.textContent = data.probabilidade_percentual;
       probBar.style.width = data.probabilidade_percentual;
       recText.textContent = data.recomendacao_negocio;
+
+      // Aviso da API quando campos do histórico foram estimados (não são dados reais do cliente)
+      const avisoCampos = document.getElementById('avisoCampos');
+      const estimados = data.campos_preenchidos_automaticamente || [];
+      avisoCampos.textContent = data.aviso ? `${data.aviso} Campos estimados: ${estimados.join(', ')}.` : '';
+      avisoCampos.classList.toggle('hidden', !data.aviso);
 
       // Indicadores auxiliares
       const comp = payload.LIMIT_BAL > 0 ? ((payload.BILL_AMT1 / payload.LIMIT_BAL) * 100).toFixed(1) + "%" : "0%";
@@ -682,7 +686,7 @@
       try {
         if (!apiOnline && !(await testApiConnection(false))) throw new Error('API indisponível.');
         const [metricsResponse, comparisonResponse] = await Promise.all([
-          fetch(`${getApiUrl()}/metrics`), fetch(`${getApiUrl()}/model-comparison`)
+          fetch(`${getApiUrl()}/metrics`), fetch(`${getApiUrl()}/comparacao-modelos`)
         ]);
         if (!metricsResponse.ok || !comparisonResponse.ok) throw new Error('A API não retornou as métricas e a comparação.');
         const m = await metricsResponse.json();
@@ -692,7 +696,9 @@
         document.getElementById('mRecall').textContent = percent(m.recall_sensibilidade);
         document.getElementById('mPrec').textContent = percent(m.precisao);
         document.getElementById('mF1').textContent = Number(m.f1_score).toFixed(3);
-        document.getElementById('mAuc').textContent = Number(m.auc).toFixed(3);
+        document.getElementById('mAuc').textContent = Number(m.roc_auc).toFixed(3);
+        document.getElementById('rodapeCorte').textContent = formatarCorte(m.limiar_decisao);
+        document.getElementById('legendaCorte').textContent = formatarPercentual(m.limiar_decisao, 0);
         document.getElementById('mcVN').textContent = m.matriz_confusao.VN;
         document.getElementById('mcFP').textContent = m.matriz_confusao.FP;
         document.getElementById('mcFN').textContent = m.matriz_confusao.FN;
@@ -700,17 +706,18 @@
         document.querySelector('#tabMetrics h2').textContent = `Avaliação de Desempenho no Conjunto de Teste (N = ${m.total_amostras_teste.toLocaleString('pt-BR')})`;
         const body = document.getElementById('modelComparisonBody');
         body.replaceChildren();
-        comparison.modelos.forEach(model => {
+        // Linhas e justificativa montadas por app.js (da maior para a menor ROC-AUC média)
+        montarLinhasComparacao(comparison).forEach(linha => {
           const row = document.createElement('tr');
-          if (model.modelo === comparison.modelo_escolhido) row.className = 'bg-blue-950/20 font-bold';
-          [model.modelo, percent(model.acuracia), percent(model.precisao), percent(model.recall_sensibilidade),
-            Number(model.f1_score).toFixed(3), Number(model.auc).toFixed(3)].forEach(value => {
+          if (linha.vencedor) row.className = 'bg-blue-950/20 font-bold';
+          [linha.modelo + (linha.vencedor ? ' (vencedor)' : ''), linha.auc, linha.pr_auc, linha.recall,
+            linha.precisao, linha.f1].forEach(value => {
             const cell = document.createElement('td');
             cell.className = 'py-2.5 px-2'; cell.textContent = value; row.appendChild(cell);
           });
           body.appendChild(row);
         });
-        document.getElementById('comparisonNote').textContent = `${comparison.observacao} Modelo disponibilizado para predição: ${comparison.modelo_escolhido}.`;
+        document.getElementById('comparisonNote').textContent = textoJustificativa(comparison);
         showToast('Métricas, AUC, matriz e comparação atualizadas diretamente pela API.', 'success');
       } catch (error) {
         showToast(`Não foi possível carregar métricas reais: ${error.message}`, 'error');
@@ -724,7 +731,10 @@
         const response = await fetch(`${getApiUrl()}/dataset-check`);
         const data = await response.json();
         if (!response.ok || !data.arquivo_encontrado) throw new Error(data.mensagem || 'Dataset não encontrado.');
-        statusText.textContent = `${data.total_clientes_linhas.toLocaleString('pt-BR')} registros, ${data.total_colunas} colunas, inadimplência ${data.taxa_inadimplencia_percentual}. Variáveis usadas: ${data.variaveis_utilizadas.join(', ')}. Variáveis excluídas: ${data.variaveis_excluidas.join(', ')}.`;
+        const variaveis = Array.isArray(data.variaveis_utilizadas)
+          ? ` Variáveis usadas pelo modelo: ${data.variaveis_utilizadas.join(', ')}. Variáveis excluídas: ${data.variaveis_excluidas.join(', ') || 'nenhuma'}.`
+          : ' Variáveis do modelo indisponíveis (modelo não carregado na API).';
+        statusText.textContent = `${data.total_clientes_linhas.toLocaleString('pt-BR')} registros, ${data.total_colunas} colunas, inadimplência ${data.taxa_inadimplencia_percentual}.${variaveis}`;
         showToast('Dataset e variáveis preditoras verificados na API.', 'success');
       } catch (error) {
         statusText.textContent = `Não foi possível validar o dataset pela API: ${error.message}`;

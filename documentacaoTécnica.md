@@ -19,7 +19,7 @@ Além do treinamento e da avaliação dos modelos, o projeto disponibiliza uma a
 O sistema foi desenvolvido com uma arquitetura dividida em três componentes:
 
 - **Base de dados:** fornece os registros históricos utilizados no treinamento e na avaliação.
-- **Backend:** realiza o processamento dos dados, treinamento, avaliação e predição por meio de uma API.
+- **Backend:** o script de treino processa os dados, compara, ajusta e avalia os modelos e exporta o artefato; a API carrega esse artefato e realiza as predições.
 - **Frontend:** apresenta os resultados, métricas, comparações e permite a interação com o modelo.
 
 O objetivo não é apenas construir um classificador com boa precisão, mas também compreender quais características financeiras estão associadas ao risco de inadimplência e avaliar as limitações das previsões automatizadas.
@@ -159,11 +159,9 @@ A intenção é priorizar informações diretamente relacionadas ao comportament
 
 ### Justificativa técnica
 
-Conforme a análise comparativa mencionada no material de referência do projeto, a retirada dessas variáveis representa uma redução média de aproximadamente 0,0012 na AUC, com variação de 0,0009 entre os folds avaliados naquele experimento.
+O script de treino compara, com validação cruzada pareada por fold (apenas no treino), a Random Forest com e sem essas variáveis. A retirada reduz a ROC-AUC em média 0,0012 (± 0,0009 entre os folds), de 0,7857 para 0,7845, e o recall até sobe de 61,80% para 62,06% (`resultados/sensiveis_com_vs_sem.csv`). Refazendo o `GridSearchCV` sem essas colunas, os hiperparâmetros ótimos não mudam.
 
-Essa diferença é relativamente pequena e sugere que a exclusão das variáveis pode ser realizada sem uma perda expressiva de capacidade discriminatória.
-
-É importante destacar que esse resultado pertence à análise comparativa mencionada e não deve ser confundido com a avaliação 80/20 executada pelo código atual.
+Essa diferença é relativamente pequena e sugere que a exclusão das variáveis pode ser realizada sem uma perda expressiva de capacidade discriminatória. A decisão é configurável no topo do script (`USAR_ATRIBUTOS_SENSIVEIS`).
 
 ### Justificativa ética
 
@@ -183,7 +181,7 @@ Antes do treinamento dos algoritmos, é necessário compreender a estrutura dos 
 
 Essa etapa é conhecida como Análise Exploratória de Dados (Exploratory Data Analysis — EDA).
 
-O script `analise_e_modelagem_c318.py` realiza três análises principais.
+O script `analise_e_modelagem_c318.py` realiza a análise exploratória **apenas no conjunto de treino** (24.000 clientes). As análises principais são:
 
 ## 4.1. Distribuição das classes
 
@@ -228,10 +226,13 @@ Um limite de crédito maior ou menor não determina isoladamente a ocorrência d
 
 ## 4.4. Gráficos gerados
 
-O script gera dois arquivos principais:
+O script salva os gráficos na pasta `resultados/`:
 
-- `eda_resumo_c318.png`: distribuição das classes, relação entre PAY_0 e inadimplência e comparação dos limites de crédito.
-- `matrizes_confusao_c318.png`: matrizes de confusão dos cinco modelos avaliados.
+- `eda_resumo.png`: distribuição das classes, relação entre PAY_0 e inadimplência e comparação dos limites de crédito.
+- `eda_status_pagamento.png`: taxa de inadimplência por status de pagamento.
+- `eda_uso_limite.png`: taxa de inadimplência por uso do limite (fatura / limite).
+- `eda_correlacao.png`: correlação entre as variáveis numéricas.
+- `comparacao_modelos_cv.png`, `curva_cortes.png`, `matriz_confusao_final.png` e `importancia_atributos.png`: resultados da modelagem.
 
 Essas visualizações ajudam a interpretar os dados e os resultados dos algoritmos.
 
@@ -340,9 +341,11 @@ Isso reduz inconsistências entre o ambiente de treinamento e o ambiente de util
 
 # 6. Seleção e comparação dos algoritmos
 
-Para identificar uma abordagem adequada ao problema, foram avaliados cinco algoritmos de classificação.
+Para identificar uma abordagem adequada ao problema, foram comparados cinco modelos: um modelo de referência (Chute) e quatro algoritmos de classificação.
 
 A escolha contempla diferentes estratégias de aprendizagem, permitindo comparar modelos lineares, métodos baseados em distância e algoritmos baseados em árvores.
+
+Cada modelo parte de uma configuração inicial e tem seus hiperparâmetros escolhidos pelo `GridSearchCV`, com validação cruzada estratificada em 5 *folds* **somente no conjunto de treino** e a ROC-AUC como critério. As grades testadas e os melhores valores estão em `resultados/melhores_hiperparametros.json` e `resultados/grid_search_resultados.csv`.
 
 ## 6.1. Regressão Logística
 
@@ -366,8 +369,9 @@ Sua principal característica é aprender uma fronteira de decisão linear no es
 ### Configuração utilizada
 
 - `class_weight="balanced"`
-- `max_iter=1200`
+- `max_iter=2000`
 - `random_state=42`
+- `GridSearchCV`: `C` ∈ {0,001; 0,01; 0,1; 1; 10} (melhor: `C=10`).
 
 O parâmetro `class_weight="balanced"` ajusta os pesos das classes considerando sua frequência, ajudando a lidar com o desbalanceamento.
 
@@ -379,15 +383,14 @@ O K-NN realiza classificações considerando a proximidade entre registros.
 
 Quando recebe um novo cliente, o algoritmo identifica os exemplos mais próximos no conjunto de treinamento e utiliza suas classes para determinar a classificação.
 
-No projeto, foi configurado com:
+No projeto, a configuração inicial foi:
 
 - `n_neighbors=15`
 - `weights="distance"`
-- `n_jobs=-1`
 
-O parâmetro `n_neighbors=15` determina a quantidade de vizinhos considerados.
+Com essa configuração, o K-NN decorou o treino (ROC-AUC 1,000 no treino e 0,741 na validação cruzada). O `GridSearchCV` testou `n_neighbors` ∈ {35, 75, 151, 301} e `weights` ∈ {`uniform`, `distance`}; o melhor foi `n_neighbors=301` com `weights="uniform"`.
 
-O parâmetro `weights="distance"` atribui maior influência aos vizinhos mais próximos.
+O parâmetro `n_neighbors` determina a quantidade de vizinhos considerados, e `weights="distance"` atribui maior influência aos vizinhos mais próximos. O `KNeighborsClassifier` não aceita `class_weight`, por isso é o único modelo sem ajuste de pesos das classes.
 
 ### Por que foi escolhido?
 
@@ -409,11 +412,9 @@ Essa estratégia permite capturar relações não lineares e interações entre 
 
 ### Configuração utilizada
 
-- `n_estimators=120`
-- `max_depth=10`
-- `class_weight="balanced"`
-- `random_state=42`
-- `n_jobs=-1`
+- Inicial: `n_estimators=120`, `max_depth=10`, `class_weight="balanced"`, `random_state=42`.
+- `GridSearchCV`: `n_estimators` ∈ {200, 500}, `max_depth` ∈ {12, None}, `min_samples_leaf` ∈ {10, 20, 40}.
+- Modelo final: `n_estimators=500`, `max_depth=None`, `min_samples_leaf=20`, `class_weight="balanced"`.
 
 O parâmetro `n_estimators` determina a quantidade de árvores.
 
@@ -427,7 +428,7 @@ A Random Forest é adequada para investigar padrões complexos em conjuntos de d
 
 Ela permite trabalhar com diferentes tipos de relações entre variáveis e oferece mecanismos para investigar a importância dos atributos.
 
-No projeto, foi selecionada como modelo utilizado para as predições da aplicação.
+No projeto, venceu a comparação por validação cruzada (maior ROC-AUC, PR-AUC e F1) e foi selecionada como modelo utilizado para as predições da aplicação.
 
 ## 6.4. Árvore de Decisão
 
@@ -439,9 +440,8 @@ Cada divisão procura separar os registros de acordo com suas características, 
 
 ### Configuração utilizada
 
-- `class_weight="balanced"`
-- `max_depth=10`
-- `random_state=42`
+- Inicial: `class_weight="balanced"`, `random_state=42`, sem limite de profundidade. Assim, a árvore decorou o treino (ROC-AUC 1,000 no treino e 0,606 na validação cruzada).
+- `GridSearchCV`: `max_depth` ∈ {4, 6, 8, None} e `min_samples_leaf` ∈ {50, 200, 500} (melhor: `max_depth=8`, `min_samples_leaf=500`).
 
 ### Por que foi escolhida?
 
@@ -449,56 +449,38 @@ Cada divisão procura separar os registros de acordo com suas características, 
 
 Essa comparação ajuda a investigar os benefícios de combinar múltiplos modelos em uma estrutura de ensemble.
 
-## 6.5. Gradient Boosting
+## 6.5. Chute (modelo de referência)
 
-**Categoria:** aprendizagem baseada em modelos — ensemble.
+**Categoria:** referência (*baseline*).
 
-O Gradient Boosting constrói uma sequência de modelos, na qual cada novo modelo procura corrigir erros cometidos pelos anteriores.
+O Chute (`DummyClassifier(strategy="most_frequent")`) sempre prevê a classe majoritária: "o cliente vai pagar".
 
-Essa estratégia permite construir um classificador mais complexo a partir da combinação de modelos mais simples.
+### Por que foi incluído?
 
-### Configuração utilizada
+Ele mostra o desempenho mínimo que qualquer modelo útil precisa superar. Como cerca de 78% dos clientes pagam em dia, o Chute tem acurácia alta, mas ROC-AUC de 0,500 e recall de 0%: não encontra nenhum inadimplente. Isso deixa claro por que a acurácia sozinha engana em uma base desbalanceada.
 
-- `n_estimators=100`
-- `max_depth=3`
-- `random_state=42`
-
-### Por que foi escolhido?
-
-É um algoritmo conhecido por apresentar bom desempenho em problemas tabulares.
-
-Sua inclusão permite comparar duas abordagens de ensemble:
-
-- Random Forest: combinação de árvores construídas de forma independente.
-- Gradient Boosting: construção sequencial de modelos que procuram corrigir erros anteriores.
-
-Essa comparação é importante porque os dois algoritmos utilizam árvores, mas possuem estratégias de aprendizagem diferentes.
+O Gradient Boosting (LightGBM, XGBoost) não foi avaliado neste ciclo e está listado como melhoria futura.
 
 ## 6.6. Resumo dos modelos
 
 | Algoritmo | Estratégia | Característica principal |
 |---|---|---|
+| Chute | Referência | Sempre prevê a classe majoritária |
 | Regressão Logística | Modelo linear | Fronteira de decisão linear |
 | K-NN | Baseado em instâncias | Similaridade entre clientes |
-| Random Forest | Ensemble de árvores | Combinação de árvores de decisão |
 | Árvore de Decisão | Árvore individual | Divisões sucessivas dos dados |
-| Gradient Boosting | Ensemble sequencial | Correção progressiva de erros |
+| Random Forest | Ensemble de árvores | Combinação de árvores de decisão |
 
 A comparação permite avaliar diferentes estratégias sem depender de um único algoritmo.
 
 # 7. Avaliação dos modelos
 
-Após o treinamento, os algoritmos são avaliados utilizando o conjunto de teste isolado.
+A avaliação acontece em duas etapas:
 
-O projeto calcula cinco métricas principais:
+1. **Comparação dos modelos (só no treino):** validação cruzada estratificada em 5 *folds* (`StratifiedKFold(5, shuffle=True, random_state=42)`), antes e depois do `GridSearchCV`, com ROC-AUC, PR-AUC, Recall, Precisão e F1 (média e desvio-padrão entre os folds). Resultados em `resultados/comparacao_modelos_cv_inicial.csv` e `resultados/comparacao_modelos_cv.csv`.
+2. **Avaliação final (teste, uma única vez):** depois de escolhidos o modelo, os hiperparâmetros e o corte, o modelo final é avaliado nos 6.000 clientes de teste. São calculadas Acurácia, Precisão, Recall, F1-Score, ROC-AUC, PR-AUC e a matriz de confusão (`resultados/avaliacao_teste.csv`).
 
-- Acurácia.
-- Precisão.
-- Recall.
-- F1-Score.
-- ROC-AUC.
-
-Além disso, são calculadas as matrizes de confusão.
+O conjunto de teste não participa de nenhuma escolha. Um teste automatizado embaralha o conjunto de teste e confirma que o modelo vencedor, os hiperparâmetros e o corte continuam os mesmos.
 
 ## 7.1. Matriz de confusão
 
@@ -577,35 +559,48 @@ Uma AUC maior indica melhor capacidade de ordenação dos exemplos positivos em 
 
 ## 7.7. Escolha do modelo final
 
-A Random Forest foi definida como o algoritmo responsável pelas predições da aplicação.
+O modelo final é o de maior ROC-AUC média na validação cruzada do treino, depois do `GridSearchCV`: a Random Forest (ROC-AUC 0,786 ± 0,005), que também teve a maior PR-AUC e o maior F1. A segunda colocada foi a Árvore de Decisão (0,765). O conjunto de teste não participa dessa escolha.
 
-Essa escolha considera o objetivo de trabalhar com relações não lineares e combinar múltiplas árvores de decisão.
+| Modelo | ROC-AUC | PR-AUC | Recall | Precisão | F1 |
+|---|---:|---:|---:|---:|---:|
+| Chute (referência) | 0,500 | 0,221 | 0,000 | 0,000 | 0,000 |
+| Regressão Logística | 0,728 | 0,505 | 0,651 | 0,382 | 0,481 |
+| KNN | 0,759 | 0,517 | 0,262 | 0,664 | 0,375 |
+| Árvore de Decisão | 0,765 | 0,522 | 0,632 | 0,447 | 0,523 |
+| **Random Forest** | **0,786** | **0,558** | **0,618** | **0,487** | **0,545** |
 
-O projeto também utiliza o F1-Score, Recall e ROC-AUC para analisar o desempenho dos modelos.
+### Ponto de corte
 
-É importante distinguir duas coisas:
+A Random Forest devolve um escore entre 0 e 1. O corte que transforma esse escore em classe não foi fixado em 0,50 por padrão: ele foi escolhido pelo menor custo dos erros, `Custo = 3 · FN + 1 · FP`, supondo que deixar passar um calote custa 3 vezes mais que abordar um bom pagador. Os cortes de 0,10 a 0,90 (passo 0,05) foram avaliados com previsões *out-of-fold* do treino (`cross_val_predict`), sem usar o teste. O menor custo ficou em **0,50** (`resultados/limiar_custo.csv`). A sensibilidade a outras razões está em `resultados/limiar_sensibilidade_custo.csv`: com 5:1 o corte cairia para 0,40; com 10:1, para 0,25.
 
-- **Modelo escolhido:** Random Forest, definido explicitamente no código.
-- **Modelo matematicamente superior em todas as métricas:** não existe essa garantia.
+### Resultado no teste (usado uma única vez)
 
-A escolha de um modelo deve considerar o contexto do problema e os custos associados aos diferentes tipos de erro.
+| Modelo | Corte | Acurácia | Precisão | Recall | F1 | ROC-AUC | PR-AUC | VP | VN | FP | FN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chute | 0,50 | 77,88% | 0,00% | 0,00% | 0,000 | 0,500 | 0,221 | 0 | 4.673 | 0 | 1.327 |
+| **Random Forest** | **0,50** | **76,80%** | **48,05%** | **60,29%** | **0,535** | **0,773** | **0,549** | **800** | **3.808** | **865** | **527** |
 
-A aplicação permite consultar os resultados individuais dos cinco algoritmos pela rota `/model-comparison`.
+A análise detalhada para as equipes técnica e de negócio está em `docs/03_resultados_tecnicos_e_negocio.md`.
+
+### Importância dos atributos
+
+A importância por permutação (queda média da ROC-AUC no teste ao embaralhar cada variável, `resultados/importancia_atributos.csv`) mostra que o `PAY_0` (status do último mês) domina: 0,069, quase cinco vezes a segunda colocada, o `LIMIT_BAL` (0,014). Em seguida vêm `PAY_2`, `BILL_AMT1` e `PAY_3`. Variáveis antigas, como `BILL_AMT4` e `PAY_AMT5`, e a `EDUCATION` têm contribuição praticamente nula.
+
+A aplicação permite consultar a comparação dos modelos pela rota `/comparacao-modelos`.
 
 # 8. Treinamento e exportação do modelo
 
-Após a avaliação, o Pipeline da Random Forest é armazenado em um arquivo utilizando a biblioteca Joblib.
+Após a avaliação, o script de treino armazena o Pipeline da Random Forest em um arquivo utilizando a biblioteca Joblib.
 
 Arquivo gerado:
 
 `backend/modelo_credito.joblib`
 
-O artefato contém:
+O artefato contém (especificação em `backend/ARTEFATO_MODELO.md`):
 
 - Pipeline treinado.
-- Métricas da Random Forest.
-- Resultados da comparação dos cinco modelos.
-- Lista das variáveis utilizadas.
+- Métricas no conjunto de teste.
+- Metadados: modelo, hiperparâmetros, corte de decisão, uso dos atributos sensíveis, versão do scikit-learn e data do treino.
 
 Essa abordagem permite carregar o modelo posteriormente sem precisar executar novamente todo o processo de treinamento.
 
@@ -613,13 +608,11 @@ O arquivo é utilizado pela API FastAPI para realizar novas predições.
 
 ## 8.1. Compatibilidade do artefato
 
-Durante a inicialização, a API verifica se o artefato existente possui a mesma lista de variáveis preditoras utilizada pela implementação atual.
+A API **apenas carrega** o artefato: ela não treina modelos. Durante a inicialização, verifica se o arquivo existe, se abre na versão do scikit-learn instalada (fixada em `backend/requirements.txt`) e se segue o contrato esperado.
 
-Isso é importante porque versões anteriores do modelo podem ter utilizado características que foram posteriormente excluídas.
+Se o artefato estiver ausente ou incompatível, a API continua no ar, mas `/predict` e `/metrics` respondem com erro `503` explicando como gerar o modelo. Nenhum resultado é inventado.
 
-Se o artefato não for compatível, a API procura o dataset e executa um novo treinamento.
-
-Dessa forma, evita-se utilizar diretamente um modelo antigo com uma estrutura de entrada diferente da esperada.
+Dessa forma, existe uma única fonte de números: o script de treino gera o artefato e a pasta `resultados/`, e a API e o site apenas os leem.
 
 # 9. Desenvolvimento da API
 
@@ -649,7 +642,7 @@ Os principais dados esperados são:
 - Valores das faturas.
 - Valores pagos.
 
-As variáveis sexo, idade e estado civil não fazem parte do contrato de entrada.
+As variáveis sexo, idade e estado civil são opcionais no contrato de entrada: o modelo atual não as usa (o pipeline descarta essas colunas), então podem ser omitidas.
 
 A API valida os dados utilizando modelos do Pydantic.
 
@@ -666,19 +659,17 @@ O modelo retorna:
 
 ### Classificação do risco
 
-A aplicação utiliza três faixas para apresentar o risco:
+A classe prevista e a faixa de risco usam a mesma regra, com o corte de decisão gravado no artefato (0,50), para que nunca se contradigam:
 
-| Probabilidade estimada | Classificação |
-|---|---|
-| Menor que 35% | Risco Baixo |
-| De 35% até menos de 60% | Risco Moderado |
-| Igual ou superior a 60% | Risco Alto |
+| Escore do modelo | Classificação | Classe prevista |
+|---|---|---|
+| Menor que 35% | Risco Baixo | 0 |
+| De 35% até menos que o corte (50%) | Risco Moderado | 0 |
+| Igual ou superior ao corte (50%) | Risco Alto | 1 |
 
-Essas faixas são critérios de apresentação definidos na aplicação.
+O escore exibido é truncado para baixo (por exemplo, 0,49998 aparece como 49,9%, e não 50,0%), para ficar do mesmo lado do corte que a classe.
 
-Não devem ser confundidas com o limiar padrão utilizado pelo classificador para determinar a classe prevista, que normalmente é 50%.
-
-Além disso, as probabilidades produzidas por `predict_proba` não foram submetidas a uma etapa específica de calibração no código atual.
+Além disso, os escores produzidos por `predict_proba` não foram calibrados, e o `class_weight="balanced"` tende a superestimar a chance real de inadimplência.
 
 Portanto, devem ser interpretadas como estimativas produzidas pelo modelo, não como garantias de ocorrência.
 
@@ -686,7 +677,7 @@ Portanto, devem ser interpretadas como estimativas produzidas pelo modelo, não 
 
 A API permite omitir informações de alguns meses anteriores.
 
-Quando isso acontece, determinados campos recebem valores substitutos definidos no código.
+Quando isso acontece, determinados campos recebem valores substitutos definidos no código. A resposta informa quais campos foram estimados (`campos_preenchidos_automaticamente`) e traz um `aviso`, que a interface exibe.
 
 Esse comportamento facilita a utilização da interface, mas introduz uma limitação: os valores preenchidos podem não representar o histórico real de um cliente.
 
@@ -704,34 +695,33 @@ Inclui:
 - Precisão.
 - Recall.
 - F1-Score.
-- ROC-AUC.
+- ROC-AUC e PR-AUC (e a ROC-AUC do Chute e da validação cruzada).
 - Matriz de confusão.
 - Quantidade de registros utilizados no teste.
-- Informações sobre o modelo e suas variáveis.
+- Modelo, hiperparâmetros, corte de decisão, uso dos atributos sensíveis e data do treino.
 
-Esses valores são obtidos a partir da avaliação realizada pelo backend.
+Esses valores são lidos do artefato gerado pelo script de treino.
 
 A interface não mantém métricas sintéticas ou valores fixos como alternativa quando a API está indisponível.
 
 ## 9.4. Rota de comparação dos modelos
 
-### GET /model-comparison
+### GET /comparacao-modelos
 
-Disponibiliza os resultados dos cinco algoritmos avaliados.
+Disponibiliza a comparação dos cinco modelos na validação cruzada do treino, lida de `resultados/comparacao_modelos_cv.csv` e `resultados/melhores_hiperparametros.json`.
 
-Para cada modelo, são retornados:
+Para cada modelo, são retornados (média e desvio-padrão entre os folds):
 
-- Acurácia.
-- Precisão.
-- Recall.
-- F1-Score.
 - ROC-AUC.
-- Matriz de confusão.
-- Quantidade de amostras utilizadas.
+- PR-AUC.
+- Recall.
+- Precisão.
+- F1-Score.
+- Melhores hiperparâmetros e a grade testada no `GridSearchCV`.
 
-Também informa qual algoritmo foi selecionado para realizar as predições.
+Também informa o modelo vencedor e se ele coincide com o modelo carregado na API.
 
-A comparação utiliza a mesma divisão de treinamento e teste, permitindo observar o desempenho dos algoritmos sob as mesmas condições experimentais.
+A comparação usa só os dados de treino: o conjunto de teste não participa da escolha do modelo.
 
 ## 9.5. Rota de diagnóstico do dataset
 
@@ -779,7 +769,7 @@ O resultado apresenta a probabilidade estimada, o nível de risco e a recomenda�
 
 Apresenta os resultados reais retornados pela API.
 
-Inclui os principais indicadores da Random Forest, a matriz de confusão e a tabela comparativa dos cinco algoritmos.
+Inclui os principais indicadores da Random Forest no teste, a matriz de confusão, o corte de decisão e a tabela comparativa dos cinco modelos na validação cruzada do treino, com a justificativa da escolha montada a partir dos números da API (`frontend/app.js`).
 
 Essa tela permite observar as diferenças de desempenho entre as estratégias de classificação.
 
@@ -812,10 +802,11 @@ Essa decisão mantém a consistência entre os resultados apresentados e os dado
 
 ## 11.1. Requisitos
 
-- Python 3.10 ou superior.
+- Python 3.13 ou 3.14 (testado em 3.14).
 - pip.
 - Navegador atualizado.
 - Dataset `UCI_Credit_Card.csv`.
+- Node.js (opcional, só para os testes do front-end).
 
 ## 11.2. Estrutura do projeto
 
@@ -828,11 +819,19 @@ Projeto_C318-main/
 ├── backend/
 │   ├── main.py
 │   ├── analise_e_modelagem_c318.py
-│   └── modelo_credito.joblib
+│   ├── modelo_credito.joblib
+│   ├── ARTEFATO_MODELO.md
+│   ├── requirements.txt, requirements-treino.txt, requirements-dev.txt
+│   └── tests/
 │
 ├── frontend/
-│   └── index.html
+│   ├── index.html
+│   ├── app.js
+│   └── tests/
 │
+├── notebooks/
+├── resultados/
+├── docs/
 ├── .gitignore
 └── README.md
 ```
@@ -842,8 +841,6 @@ Projeto_C318-main/
 Na raiz do projeto:
 
 ```bash
-cd backend
-
 python -m venv .venv
 ```
 
@@ -859,23 +856,21 @@ Windows PowerShell:
 .venv\Scripts\Activate.ps1
 ```
 
-Instale as dependências:
+Instale as dependências (versões fixas; a do scikit-learn precisa ser a 1.9.1 para o artefato abrir):
 
 ```bash
-pip install fastapi uvicorn scikit-learn pandas numpy joblib pydantic matplotlib seaborn
+pip install -r backend/requirements-dev.txt
 ```
 
 ## 11.4. Inicialização do backend
 
-Ainda na pasta `backend`:
+Na raiz do projeto:
 
 ```bash
-uvicorn main:app --reload
+python -m uvicorn main:app --app-dir backend --reload
 ```
 
-Na inicialização, a API verifica se existe um artefato compatível.
-
-Se ele não existir ou estiver desatualizado, o sistema utiliza o dataset para treinar os cinco algoritmos, avaliar os resultados e exportar a Random Forest.
+Na inicialização, a API carrega o artefato `backend/modelo_credito.joblib`. Ela não treina modelos: se o artefato não existir ou for incompatível, `/predict` e `/metrics` respondem `503` até que o script de treino seja executado.
 
 A API ficará disponível em:
 
@@ -898,16 +893,24 @@ Com o backend funcionando, será possível realizar predições e consultar os r
 Para executar o processo exploratório e gerar novamente os gráficos e o modelo:
 
 ```bash
-cd backend
-
-python analise_e_modelagem_c318.py
+python backend/analise_e_modelagem_c318.py
 ```
 
-O script gera as visualizações e exporta um novo `modelo_credito.joblib`.
+O script gera as tabelas e os gráficos em `resultados/` e exporta um novo `backend/modelo_credito.joblib`. A execução completa leva alguns minutos, por causa da validação cruzada e do `GridSearchCV`.
 
-A API pode então utilizar o artefato atualizado.
+A API passa a utilizar o artefato atualizado depois de reiniciada.
 
-**Observação:** o script e a API implementam o treinamento separadamente. Não é necessário executar os dois processos simultaneamente. O script é utilizado quando se deseja realizar novamente a análise e gerar os artefatos.
+**Observação:** somente o script treina modelos. A API apenas carrega o artefato gerado por ele.
+
+## 11.7. Executar os testes
+
+```bash
+# Back-end, pipeline de ML e verificações estáticas do front-end
+python -m pytest -c backend/pytest.ini backend/tests
+
+# Lógica do front-end (requer Node.js)
+node --test frontend/tests/app.test.js
+```
 
 # 12. Como interpretar os resultados e extrair insights
 
@@ -945,11 +948,9 @@ Uma análise de importância dos atributos pode ajudar a responder:
 - Os valores das faturas possuem influência importante?
 - Os pagamentos realizados ajudam a distinguir os clientes?
 
-O projeto atual prepara e treina os modelos, mas uma análise aprofundada de importância das variáveis pode ser desenvolvida como extensão.
+O script calcula a importância por permutação (e a importância nativa da Random Forest) em `resultados/importancia_atributos.csv`. O status de pagamento do último mês (`PAY_0`) é, de longe, a variável mais importante, seguido do limite de crédito (`LIMIT_BAL`) e do status de dois meses atrás (`PAY_2`).
 
-Uma possibilidade é utilizar Permutation Importance ou SHAP.
-
-Essas técnicas permitem investigar melhor a influência das variáveis, respeitando suas limitações interpretativas.
+Uma extensão possível é utilizar SHAP para explicar predições individuais, respeitando suas limitações interpretativas.
 
 ## 12.4. Comparação dos algoritmos
 
@@ -992,25 +993,21 @@ Os padrões identificados podem não representar adequadamente o comportamento d
 
 A aplicação em um ambiente real exigiria validação com dados atualizados e representativos.
 
-## 13.2. Divisão única de treinamento e teste
+## 13.2. Divisão de treinamento e teste e hiperparâmetros
 
-A implementação atual utiliza uma divisão estratificada de 80/20 com `random_state=42`.
+A implementação utiliza uma divisão estratificada de 80/20 com `random_state=42` e validação cruzada estratificada em 5 *folds* dentro do treino, o que permite observar a variação das métricas entre os folds.
 
-Isso permite uma avaliação reproduzível, mas não demonstra sozinho a estabilidade do modelo em diferentes divisões dos dados.
+No teste, a ROC-AUC (0,773) ficou 0,011 abaixo da validação cruzada (0,7845), cerca de 2 desvios-padrão: dentro do esperado pela variação da amostra e pelo leve otimismo da seleção de hiperparâmetros por validação cruzada.
 
-Uma evolução importante seria implementar validação cruzada estratificada (Stratified K-Fold).
-
-Ela permitiria observar a variação das métricas entre diferentes folds.
+Alguns hiperparâmetros ótimos ficaram na borda da grade do `GridSearchCV` (por exemplo, `n_estimators=500` na Random Forest). Nessa região o desempenho quase não muda (platô), mas valores além da grade não foram testados.
 
 ## 13.3. Desbalanceamento das classes
 
 A base possui uma proporção menor de clientes inadimplentes.
 
-Embora alguns modelos utilizem `class_weight="balanced"`, essa estratégia não está aplicada igualmente aos cinco algoritmos.
+Todos os modelos que aceitam `class_weight="balanced"` o utilizam. O K-NN não aceita esse parâmetro e é o único sem ajuste de pesos das classes.
 
-O K-NN e o Gradient Boosting, por exemplo, utilizam as configurações apresentadas no código sem um ajuste específico de pesos das classes.
-
-Por isso, as diferenças de desempenho devem ser interpretadas considerando essas configurações.
+Para não prejudicar o K-NN, a comparação usa a ROC-AUC, que não depende de um corte de decisão. Ainda assim, as diferenças de desempenho devem ser interpretadas considerando essas configurações.
 
 ## 13.4. Calibração das probabilidades
 
@@ -1046,14 +1043,12 @@ O projeto pode evoluir em diversas direções.
 
 | Melhoria | Benefício |
 |---|---|
-| Stratified K-Fold | Avaliação mais robusta da estabilidade |
+| Gradient Boosting (LightGBM, XGBoost) e grade ampliada | Testar outra família de ensemble e valores além da borda da grade |
 | SHAP | Explicabilidade das predições |
-| Permutation Importance | Análise da contribuição das variáveis |
-| Calibração de probabilidades | Melhor interpretação dos valores estimados |
-| Ajuste de threshold | Equilíbrio entre falsos positivos e falsos negativos |
+| Calibração de probabilidades (`CalibratedClassifierCV`) | Transformar o escore em probabilidade real |
+| Custo pelo valor exposto (`BILL_AMT`) | Corte baseado no valor financeiro, e não na razão fixa 3:1 |
 | Avaliação de fairness | Investigação de possíveis vieses |
-| Monitoramento de dados | Identificação de mudanças nos padrões financeiros |
-| Testes automatizados | Maior confiabilidade do backend e frontend |
+| Monitoramento de dados (*data drift*) | Identificação de mudanças nos padrões financeiros e retreino |
 | Histórico de experimentos | Comparação entre versões dos modelos |
 
 # 15. Conclusão
@@ -1062,7 +1057,7 @@ O projeto Crédito Consciente demonstra a aplicação de técnicas de Machine Le
 
 A utilização da base UCI Credit Card Default permite investigar relações entre limite de crédito, histórico de pagamentos, valores das faturas e pagamentos realizados.
 
-A comparação entre cinco algoritmos possibilita avaliar diferentes estratégias de aprendizagem e compreender como suas características influenciam o desempenho.
+A comparação entre cinco modelos, com validação cruzada e `GridSearchCV` apenas no treino, possibilita avaliar diferentes estratégias de aprendizagem e compreender como suas características influenciam o desempenho.
 
 A escolha da Random Forest para as predições fornece uma abordagem baseada em ensemble, capaz de representar relações não lineares entre as variáveis financeiras.
 
